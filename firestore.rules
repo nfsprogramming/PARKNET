@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Prefer Firebase Custom Claims (request.auth.token.role); fallback to email only for initial demo setup
+    function hasRole(roles) {
+      return isSignedIn() && (
+        (request.auth.token.role in roles) ||
+        (request.auth.token.email == 'admin@parknet.in' && 'admin' in roles) ||
+        (request.auth.token.email == 'operator@parknet.in' && 'operator' in roles)
+      );
+    }
+
+    match /slots/{slotId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['admin', 'operator']);
+      allow delete: if hasRole(['admin']);
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['admin', 'operator']);
+      allow delete: if hasRole(['admin']);
+    }
+
+    match /vehicles/{vehicleId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if hasRole(['admin', 'operator']);
+    }
+
+    match /revenue/{revId} {
+      allow read: if hasRole(['admin', 'operator']);
+      allow write: if hasRole(['admin']);
+    }
+  }
+}
