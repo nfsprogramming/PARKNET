@@ -1,0 +1,59 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-}
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-true}
+        VITE_RAZORPAY_KEY_ID: ${VITE_RAZORPAY_KEY_ID:-}
+    container_name: parknet-web
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - nginx_cache:/var/cache/nginx
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  # Optional legacy Anthropic AI proxy (enable with: docker compose --profile legacy-ai-proxy up --build -d)
+  api:
+    profiles: ["legacy-ai-proxy"]
+    build:
+      context: .
+      target: api
+    container_name: parknet-api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "3001"
+      TRUST_PROXY: "true"
+    expose:
+      - "3001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  nginx_cache:
